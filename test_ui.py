@@ -33,7 +33,7 @@ def check(url):
             assert '10,21-22' in page.locator('#initialFiles').inner_text()
             print('PDF preview OK',page.evaluate('s.files[0].pages'))
             page.locator('#initialFiles .file button').first.click()
-        assert set(page.evaluate('meta.builtins'))=={'autocad-automation','machine-skill','solidworks-automation','solidworks-engineering-drawing','solidworks-vibecad','docx','pptx'}
+        assert set(page.evaluate('meta.builtins')) >= {'autocad-automation','machine-skill','solidworks-automation','solidworks-engineering-drawing','solidworks-vibecad','docx','pptx','adams-evidence-mbd','abaqus','calculix-fem','abaqus-static-analysis'}
         page.locator('#library').click();page.locator('#content .item').first.wait_for()
         page.screenshot(path='skills-test.png');page.locator('#close').click()
         page.locator('[data-type=thesis]').click()
@@ -127,11 +127,11 @@ def check(url):
         page.set_default_timeout(9000)
         page.frame_locator('iframe').locator('canvas').first.wait_for()
         page.locator('#msg').fill('行程改为70')
-        for i in range(7):
+        for i in range(8):
             page.locator('nav button').nth(i).click()
-            if i==4:
-                page.locator('#special input').first.check()
             if i==5:
+                page.locator('#special input').first.check()
+            if i==6:
                 page.wait_for_timeout(500)
                 page.frames[-1].evaluate('window.__film.seek(1.2)')
                 assert page.frames[-1].evaluate('W>600 && H>200')
@@ -156,7 +156,7 @@ def check(url):
             print(i,result['data']['history'][-1]['outputs'])
             assert result['data']['p']['stroke']==70
         page.locator('#models').click();page.locator('#no').check();assert page.locator('#per').is_visible();page.locator('#close').click()
-        page.reload(wait_until='networkidle');page.locator('#projects').click();page.locator('#content button').filter(has_text='曲柄滑块试验台').click();page.locator('#history').click();assert page.locator('#content details').count()==7
+        page.reload(wait_until='networkidle');page.locator('#projects').click();page.locator('#content button').filter(has_text='曲柄滑块试验台').click();page.locator('#history').click();assert page.locator('#content details').count()==8
         assert not errors,errors
         browser.close()
 

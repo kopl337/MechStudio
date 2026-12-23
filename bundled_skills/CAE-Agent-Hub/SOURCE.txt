@@ -1,0 +1,5 @@
+﻿Source: https://github.com/Cai-aa/CAE-Agent-Hub
+Commit: c2849bcd4cf7e0a1bbb80964b63eca3a5f3bc682
+License: MIT (Copyright (c) 2026 Thompson Labs)
+Subset: Adams + Abaqus core/analysis/modeling/setup/execution/postprocessing + CalculiX
+Flattened selected SKILL directories for MechStudio's bundled skill loader.

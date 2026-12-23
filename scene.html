@@ -5,7 +5,7 @@
 </style></head><body>
 <canvas id="screen" aria-label="传动原理三维示意，拖动旋转，滚轮缩放，双击复位"></canvas>
 <div id="timeline" hidden><span id="time"></span><input id="seek" type="range" aria-label="演示进度" min="0" max="42" step="0.01" value="0"><span>00:42</span></div>
-<footer><button id="run">暂停</button><select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="explode">爆炸</button><button id="labels">标注</button><button id="reset">复位</button><button id="film">进化演示</button><button id="rec">录制 WebM</button></footer><div id="notice" role="status"></div>
+<footer><button id="run">暂停</button><select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="explode">爆炸</button><button id="labels">标注</button><button id="reset">复位</button><button id="film">视频演示</button><button id="rec">录制 WebM</button></footer><div id="notice" role="status"></div>
 <script>
 'use strict';
 const P=__PROJECT__;
@@ -129,7 +129,7 @@ function draw(){configure();depth.fill(-Infinity);for(let y=0;y<H;y++){let v=1.0
  text(frame?'原理示意 · 非实测':`${names[P.kind]} · ${n>33||((gear||feeder)&&P.ratio>2.5)?'分段慢放':'示意'}`,W-pad,foot,11*f,'#666c66','right',500,W*.25);
  if(frame){g.fillStyle='#d89124';g.fillRect(0,H-3*f,W*clock/duration,3*f);$('seek').value=clock;$('time').textContent='00:'+String(floor(clock)).padStart(2,'0')}
  dirty=false}
-function sync(){for(let [k,on] of Object.entries({explode:exploded,labels,film:movie,rec:!!recorder}))$(k).setAttribute('aria-pressed',on);$('run').textContent=run?'暂停':movie&&clock>=duration?'重播':'播放';$('film').textContent=movie?'自由预览':'进化演示';$('timeline').hidden=!movie;$('rec').textContent=recorder?'停止录制':'录制 WebM';$('explode').disabled=movie;for(let id of ['film','seek','speed','run','reset','labels'])$(id).disabled=!!recorder;dirty=true}
+function sync(){for(let [k,on] of Object.entries({explode:exploded,labels,film:movie,rec:!!recorder}))$(k).setAttribute('aria-pressed',on);$('run').textContent=run?'暂停':movie&&clock>=duration?'重播':'播放';$('film').textContent=movie?'自由预览':'视频演示';$('timeline').hidden=!movie;$('rec').textContent=recorder?'停止录制':'录制 WebM';$('explode').disabled=movie;for(let id of ['film','seek','speed','run','reset','labels'])$(id).disabled=!!recorder;dirty=true}
 function reset(){yaw=pitch=0;zoom=1;exploded=labels=false;amount=0;sync()}
 function mode(v){movie=v;clock=0;run=true;reset();resize()}
 $('run').onclick=()=>{if(movie&&clock>=duration)clock=0;run=!run;sync()};$('film').onclick=()=>mode(!movie);$('explode').onclick=()=>{exploded=!exploded;sync()};$('labels').onclick=()=>{labels=!labels;sync()};$('reset').onclick=reset;
@@ -146,7 +146,7 @@ function webm(frames,w,h){
  for(const f of frames){if(f.key&&blocks.length){clusters.push(el(0x1f43b675,u(0xe7,base),...blocks));blocks=[];base=f.t}const t=f.t-base;blocks.push(el(0xa3,new Uint8Array([129,t>>8,t&255,f.key?128:0]),f.data))}
  clusters.push(el(0x1f43b675,u(0xe7,base),...blocks));return new Blob([header,el(0x18538067,info,tracks,...clusters)],{type:'video/webm'})
 }
-function deliver(blob){if(window.STUDIO_EMBED){parent.postMessage(blob,'*');return}if(linkURL)URL.revokeObjectURL(linkURL);const a=document.createElement('a');a.href=linkURL=URL.createObjectURL(blob);a.download=P.title+'-进化演示.webm';a.textContent='下载 WebM';$('notice').replaceChildren(a);a.click()}
+    function deliver(blob){if(window.STUDIO_EMBED){parent.postMessage(blob,'*');return}if(linkURL)URL.revokeObjectURL(linkURL);const a=document.createElement('a');a.href=linkURL=URL.createObjectURL(blob);a.download=P.title+'-视频演示.webm';a.textContent='下载 WebM';$('notice').replaceChildren(a);a.click()}
 function captureMovie(){
  mode(true);draw();let frames=[],prev=-1,count=0,w=W,h=H;
  const fail=()=>{recorder=null;sync();$('notice').textContent='视频编码失败，请在新版 Edge 中使用本机工作台重试'};

@@ -3,6 +3,7 @@ __pycache__/
 *.spec
 dist/
 build/
+build*/
 *.exe
 .env*
 .venv/

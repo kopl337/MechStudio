@@ -10,6 +10,7 @@ _GLOBAL = {'kind', 'level', 'title', 'requirements', 'idea', 'projectType'}
 _INPUTS = {
     'design': _ENGINEERING,
     'route': _MOTION | {'module'},
+    'analysis': _ENGINEERING | {'drawings', 'improvements'},
     'report': _ENGINEERING,
     'cad': _GEOMETRY | {'ratio', 'rpm'},
     'drawing': _GEOMETRY | {'drawings'},

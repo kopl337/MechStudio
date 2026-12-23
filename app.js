@@ -2,8 +2,8 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID().replaceAll('-','').slice(0,16);
-const names={design:'方案与三维',route:'机构运动简图',report:'选型与说明书',cad:'SolidWorks 建模',drawing:'二维图纸',film:'进化演示',slides:'答辩 PPT',control:'电控设计'};
-const hints={design:'离线识别工位、行程、模数等关键词。接入模型后可用自然语言修订。',route:'按总传动比折算其余级，导出 SVG 主链简图。',report:'导出 Word 初算稿。未做全套疲劳、热平衡、寿命和目录核对。',cad:'生成参数计划与 Python 脚本。请在成果目录检查后手动执行，不自动操作 CAD。',drawing:'导出 DXF 示意底图与 AutoCAD 发布脚本。DWF 需另行执行并核验。',film:'在预览中录制 WebM；生成步骤会另存可独立播放的 HTML。仅为运动示意。',slides:'导出可编辑 PowerPoint，包含改进方案和减速器复算。'};
+const names={design:'方案与三维',route:'机构运动简图',analysis:'运动与受力分析',report:'选型与说明书',cad:'SolidWorks 建模',drawing:'二维图纸',film:'视频演示',slides:'答辩 PPT',control:'电控设计'};
+const hints={design:'离线识别工位、行程、模数等关键词。接入模型后可用自然语言修订。',route:'按总传动比折算其余级，导出 SVG 主链简图。',analysis:'离线生成运动学/名义受力初算、运动采样和 CAE 任务卡；不自动启动 Adams/Abaqus/CalculiX。',report:'导出 Word 初算稿。未做全套疲劳、热平衡、寿命和目录核对。',cad:'生成参数计划与 Python 脚本。请在成果目录检查后手动执行，不自动操作 CAD。',drawing:'导出 DXF 示意底图与 AutoCAD 发布脚本。DWF 需另行执行并核验。',film:'在预览中录制 WebM；生成步骤会另存可独立播放的 HTML。仅为运动示意。',slides:'导出可编辑 PowerPoint，包含改进方案和减速器复算。'};
 const kinds={feeder:'分度送料',gear:'齿轮减速',slider:'曲柄滑块',belt:'带式输送'};
 const labels={rpm:'电机转速 r/min',power:'额定功率 kW',target:'目标输出 r/min',ratio:'总传动比',eff:'总效率（0～1）',service:'工况系数',torque:'工作需求扭矩 N·m',rated:'减速器额定扭矩 N·m',z1:'主动轮齿数',z2:'从动轮齿数',module:'模数 mm',width:'齿宽 mm',bore:'共用孔径 mm',stroke:'行程 mm',stops:'分度工位数'};
 const option=(items,val)=>Object.entries(items).map(([k,v])=>`<option value="${esc(k)}" ${String(val)===k?'selected':''}>${esc(v)}</option>`).join('');
@@ -80,6 +80,7 @@ async function preview(){
     let html=await api('preview',{state:{p,current:s.current}});if(ticket!==rev)return;
     if(s.current==='route')stage.innerHTML=`<img alt="传动路线" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(html)}">`;
     else if(s.current==='report')stage.innerHTML=`<pre>${esc(html)}</pre>`;
+    else if(s.current==='analysis')stage.innerHTML=html;
     else{let frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-scripts');frame.title='机构运动预览';frame.srcdoc=html.replace('<head>',`<head><script>window.STUDIO_EMBED=true;window.AUTO_FILM=${s.current==='film'}</script>`);stage.replaceChildren(frame)}
   }catch(e){if(ticket===rev)stage.textContent=e.message}
 }
@@ -216,5 +217,5 @@ $('#run').onclick=async()=>{
 window.addEventListener('message',async e=>{
   if(e.source!==$('#stage iframe')?.contentWindow||!(e.data instanceof Blob)||e.data.type!=='video/webm')return;
   if(s.outputKey){try{const res=await fetch('video',{method:'POST',headers:{'X-Studio':'1',Project:id,'Output-Key':s.outputKey},body:e.data});const result=await res.json();if(!result.data)throw Error(result.error);toast('录像已保存：'+result.data);return}catch{toast('写入指定目录失败，已改用浏览器下载')}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(e.data);a.download=s.p.title+'-进化演示.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  const a=document.createElement('a');a.href=URL.createObjectURL(e.data);a.download=s.p.title+'-视频演示.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 });

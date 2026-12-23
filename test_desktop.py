@@ -22,7 +22,7 @@ def verify(exe):
             assert result.returncode==0,result.returncode
             report=(profile/'smoke.txt').read_text('utf-8-sig')
             print(report)
-            assert f'[true,7,{turn},true,true]' in report
+            assert f'[true,30,{turn},true,true]' in report
             with socket.socket() as client:
                 client.settimeout(2)
                 assert client.connect_ex(('127.0.0.1',int((root/'port.txt').read_text('ascii'))))!=0

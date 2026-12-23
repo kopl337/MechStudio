@@ -91,11 +91,15 @@ def skills():
                 found.setdefault(f.parent.name,f)
         if parent==SKILLS:
             found.update({f.name:f for f in parent.glob('*.md')})
+    cae=engine.BUNDLED/'CAE-Agent-Hub'
+    if cae.is_dir():
+        for f in cae.glob('*/SKILL.md'):
+            found.setdefault(f.parent.name,f)
     return found
 
 
 def load(root):
-    return json.loads((root/'project.json').read_text('utf8'))
+    return engine.normalize(json.loads((root/'project.json').read_text('utf8')))
 
 
 def save(root,state):
@@ -215,6 +219,9 @@ def action(route,body):
         if s['current']=='report':
             from engineering import calculate
             return calculate(p)
+        if s['current']=='analysis':
+            import mechanics
+            return mechanics.preview(p)
         return engine.scene(p)
     step=next(t for t in s['steps'] if t['id']==s['current'])
     if route=='run' and body.get('cfg'):

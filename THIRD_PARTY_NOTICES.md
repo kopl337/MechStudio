@@ -15,6 +15,7 @@
 | `bundled_skills/solidworks-vibecad` | 随 solidworks-automation 分发的子技能 | MIT |
 | `bundled_skills/docx` | 机序原创的机械文档提示词 | 与本项目 MIT License 一致 |
 | `bundled_skills/pptx` | 机序原创的机械答辩提示词 | 与本项目 MIT License 一致 |
+| `bundled_skills/CAE-Agent-Hub` | Cai-aa/CAE-Agent-Hub 的 Adams、Abaqus、CalculiX 技能子集 | MIT，Copyright (c) 2026 Thompson Labs |
 
 每个机械技能的许可证原文保留在对应 `bundled_skills/*/LICENSE` 中，
 汇总说明见 `bundled_skills/NOTICE.md`。这些技能不是完整的商业 CAD

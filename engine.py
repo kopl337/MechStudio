@@ -17,6 +17,7 @@ BASE = Path(__file__).resolve().parent
 STAGES = {
     'design': '提取任务约束，解释机构选型、运动循环和修改理由。按用户选择的复杂度设计。',
     'route': '按动力流逐级说明传动件、运动副、方向、自由度、输出动作与互锁时序。',
+    'analysis': '明确输入运动、工作循环与工况，给出速度、加速度、行程和载荷/反力的解析初算，并生成 Adams/Abaqus/CalculiX 建模任务卡。不得把解析初算说成真实 CAE 求解。',
     'report': '按已知条件、选型依据、公式、代入、结果、校核与待定项编写说明书。给出电机和减速器候选与依据，缺目录时不要虚构型号。',
     'cad': '按 VibeCAD 方法列出零件族、参数、基准、特征树、装配配合、干涉和重建复核方案。不要输出可执行代码。',
     'drawing': '根据所选图纸逐件建议视图、基准、配合、尺寸链及待确认公差。',
@@ -24,6 +25,28 @@ STAGES = {
     'slides': '写答辩提纲，重点解释创新点、减速器设计与校核，区分预期与实测。',
     'control': '给出电控功能说明、I/O 表、传感器与时序状态机、异常处理和安全复核清单。不得作为直接投产指令。',
 }
+
+ANALYSIS_STEP = dict(
+    id='analysis', name='运动与受力分析',
+    prompt='整理输入运动、工作循环和工况；先做运动学与名义受力初算，再规划 Adams 运动仿真与 Abaqus/CalculiX 力学仿真；区分解析结果、假设和待验证项。',
+    criteria='给出速度/加速度/行程或节拍、名义载荷/反力、CAE 边界条件和结果验证清单；不得把初算写成真实 FEA。',
+    enabled=True, format='md', skills=['adams-evidence-mbd', 'abaqus', 'calculix-fem'],
+)
+
+
+def normalize(state):
+    """Add the v0.8 analysis step to old projects and use the new display name."""
+    steps = state.get('steps')
+    if isinstance(steps, list):
+        if not any(isinstance(s, dict) and s.get('id') == 'analysis' for s in steps):
+            step = dict(ANALYSIS_STEP)
+            step['skills'] = list(step['skills'])
+            pos = next((i for i, s in enumerate(steps) if isinstance(s, dict) and s.get('id') == 'route'), None)
+            steps.insert(pos + 1 if pos is not None else len(steps), step)
+        for step in steps:
+            if isinstance(step, dict) and step.get('id') == 'film' and step.get('name') == '进化演示':
+                step['name'] = '视频演示'
+    return state
 LIMITS = dict(level=(1,5),rpm=(1,60000),z1=(6,300),z2=(6,300),module=(.1,30),width=(1,500),bore=(1,500),ratio=(1,5000),stops=(2,60),stroke=(1,2000),power=(.001,10000),torque=(.001,1e7),target=(.01,60000),eff=(.001,1),service=(1,10),rated=(.001,1e7))
 KINDS = {'feeder':'分度送料','gear':'齿轮减速','belt':'带式输送','slider':'曲柄滑块'}
 SHEETS = ['小齿轮','大齿轮','输入轴','传动装配']
@@ -215,6 +238,11 @@ def run(p, step, folder, files, skills, cfg, message, history,balances='',parts=
             prompt+='\n这是独立课题，按实际任务确定机构，不默认有齿轮或电机。只输出本步骤的中文设计文稿，信息不足时列出待确认条件。不得声称已生成几何或完成仿真。'
         elif key=='design':
             prompt+='\n仅返回 JSON 对象 {"reply":"解释设计、参数来源和未覆盖需求","patch":{}}。patch 可修改上面数值、kind(feeder/gear/slider/belt)和 improvements(问题→改进字符串数组)，缺依据的参数保留并注明试选，不要改用户指定的复杂度。'
+        elif key=='analysis':
+            progress.emit('本机运动学与受力初算')
+            import mechanics
+            prompt+='\n本机解析初算（非 FEA）：\n'+mechanics.calculate(p)
+            prompt+='\n请复核本地初算，补充假设、Adams 运动仿真设置、Abaqus/CalculiX 力学仿真设置和验证方法；不得声称已经运行这些求解器。'
         elif key in ('report','slides','cad'):
             progress.emit('复算传动参数及容量')
             prompt+='\n本机复算：'+calculate(p)
@@ -254,7 +282,11 @@ def run(p, step, folder, files, skills, cfg, message, history,balances='',parts=
     def save(name,text):
         (folder/name).write_text(text,encoding='utf8')
     summary=scope.export(p,step,folder,answer,sources,message)
-    if generic:
+    if key=='analysis':
+        import mechanics
+        note=mechanics.report(p,folder,answer,generic)
+        answer=(note+('\n\n'+answer if answer else '')).strip()
+    elif generic:
         if key=='slides' and 'pptx' in step.get('skills',[]):
             from defense import deck
             deck(p,folder,answer)

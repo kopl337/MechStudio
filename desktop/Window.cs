@@ -122,7 +122,7 @@ internal sealed class StudioWindow : Form {
             }
             string result=await core.ExecuteScriptAsync("[!!document.querySelector('#subject'),meta.builtins.length,meta.projects.length,!!document.querySelector('#models'),!!document.querySelector('#totalCost')]");
             var ext=await core.Profile.GetBrowserExtensionsAsync();
-            if(!result.StartsWith("[true,7,") || !result.EndsWith(",true,true]"))throw new Exception(result);
+            if(!result.StartsWith("[true,30,") || !result.EndsWith(",true,true]"))throw new Exception(result);
             foreach(var item in ext){
                 File.AppendAllText(Path.Combine(profile,"extensions.txt"),item.Name+" "+item.Id+" "+item.IsEnabled+"\n");
                 if(item.IsEnabled && item.Id!="dgiklkfkllikcanfonkcabmbdfmgleag" && item.Id!="mhjfbmdgcfjbbpaeojofohoefgiehjai")throw new Exception("Unexpected extension: "+item.Name);
@@ -134,7 +134,7 @@ internal sealed class StudioWindow : Form {
             using(var file=File.Create(Path.Combine(profile,"desktop.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
             File.WriteAllText(Path.Combine(profile,"smoke.txt"),result+" extensions="+ext.Count+" statusbar="+core.Settings.IsStatusBarEnabled+" pid="+Process.GetCurrentProcess().Id);
             await core.ExecuteScriptAsync("document.querySelector('#title').value='关窗即时保存';document.querySelector('#title').dispatchEvent(new Event('input'))");
-            if(result.StartsWith("[true,7,0,"))BeginInvoke(new Action(Close));
+            if(result.StartsWith("[true,30,0,"))BeginInvoke(new Action(Close));
             else await core.ExecuteScriptAsync("document.querySelector('#exit').click()");
         }catch(Exception ex){Fail(ex.ToString());}
     }

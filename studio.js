@@ -9,10 +9,11 @@ const catalog={
   design:['总体方案与三维','从任务书提取约束，确定执行动作、机构组成、设计参数和未决问题。','需求与功能一一对应，列明假设。'],
   compare:['方案比选','比较不同机构路线的性能、成本、难点与可实现性。','说明方案淘汰依据、评价权重与证据。'],
   route:['机构运动简图','分解输入到执行端的传动路线与运动时序。','核对运动关系、方向与干涉风险。'],
+  analysis:['运动与受力分析','整理输入运动、工作循环和工况；先做运动学与名义受力初算，再规划运动/力学 CAE 任务。','给出速度、加速度、行程、载荷或反力、边界条件和验证清单；初算不代表真实 FEA。'],
   report:['选型与说明书','基于任务工况选型与校核，列出公式、代入过程和资料来源。','核对单位、载荷、效率与安全余量。'],
   cad:['参数化建模','拆解零件、基准、关键尺寸与装配顺序。','列出重建、干涉与运动复核项。'],
   drawing:['二维图纸','确定所需图纸和主要视图、基准与尺寸链。','建立图号、比例、材料与公差清单。'],
-  film:['进化演示','分散装配、正面运转、问题与改进、环绕、停稳、爆炸及复原。','每项改进说明风险、措施和验证方式。'],
+  film:['视频演示','制作三维机构视频演示：正面运转、问题与改进、环绕、停稳、爆炸及复原示例。','每项改进说明风险、措施和验证方式。'],
   slides:['答辩 PPT','提炼课题目标、设计依据、创新点与关键校核结果。','答辩结论可追溯到证据。'],
   control:['电控设计','梳理驱动器、传感器、PLC I/O、状态机、急停、复位与互锁。','异常状态与复位条件逐项核对。'],
   reliability:['可靠性与维护','分析失效模式、工艺、装配和可维护性。','列出失效后果、预防措施、验证条件。'],
@@ -22,9 +23,9 @@ const catalog={
 };
 function preset(type='course',level=3){
   const grad=type==='thesis';
-  return [...(grad?['opening','literature']:[]),'design',...(level>=2?['compare']:[]),'route','report','control','cad',...(level>=4?['reliability']:[]),'drawing',...(grad?['validation']:[]),...(level>=5?['innovation']:[]),'film',...(grad?['thesis']:[]),'slides'].map(id=>{
+  return [...(grad?['opening','literature']:[]),'design',...(level>=2?['compare']:[]),'route','analysis','report','control','cad',...(level>=4?['reliability']:[]),'drawing',...(grad?['validation']:[]),...(level>=5?['innovation']:[]),'film',...(grad?['thesis']:[]),'slides'].map(id=>{
     const [name,prompt,criteria]=catalog[id];
-    const bindings={design:['machine','machine-skill'],film:['machine-skill'],cad:['solidworks-automation','solidworks-vibecad'],drawing:['autocad-automation','solidworks-engineering-drawing'],slides:['pptx'],opening:['docx'],report:['docx'],thesis:['docx']};
+    const bindings={design:['machine','machine-skill'],analysis:['adams-evidence-mbd','abaqus','calculix-fem'],film:['machine-skill'],cad:['solidworks-automation','solidworks-vibecad'],drawing:['autocad-automation','solidworks-engineering-drawing'],slides:['pptx'],opening:['docx'],report:['docx'],thesis:['docx']};
     return {id,name,prompt,criteria,enabled:id!=='control',format:['opening','report','thesis'].includes(id)?'docx':'md',skills:meta.skills.filter(k=>(bindings[id]||[]).includes(k))};
   });
 }
