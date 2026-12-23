@@ -1,0 +1,19 @@
+测试 · 建模执行摘要（待人工复核）
+本计划只建候选直齿传动级的三个独立零件，不生成整机、装配体或运动副。
+零变位、20° 压力角、标准全齿高。齿面用弦段逼近，齿根过渡不是实际滚切轨迹。
+输入轴暂按光轴，公称直径等于孔径；长度=齿宽+4×孔径=55 mm。
+本级速比 3，若目标总速比为 3，其余级需合计 1。
+小齿轮：{'teeth': 20, 'module_mm': 1.5, 'face_width_mm': 15.0, 'bore_diameter_mm': 10.0, 'pressure_angle_deg': 20, 'involute_segments': 7, 'pitch_mm': 30.0, 'outside_mm': 33.0, 'root_mm': 26.25}
+大齿轮：{'teeth': 60, 'module_mm': 1.5, 'face_width_mm': 15.0, 'bore_diameter_mm': 10.0, 'pressure_angle_deg': 20, 'involute_segments': 7, 'pitch_mm': 90.0, 'outside_mm': 93.0, 'root_mm': 86.25}
+输入轴：{'diameter_mm': 10.0, 'length_mm': 55.0}
+在本目录打开终端；仅 Windows、SolidWorks 2026、Python 3.10+。缺包：python -m pip install pywin32 comtypes
+优先使用随包的 bundled_skills\solidworks-automation\scripts，移动后可用 SW_SKILL_SCRIPTS 指定可信目录。
+python build_solidworks.py 仅预检，不启动 CAD；核对计划后用 python build_solidworks.py --run。
+按顺序新建两轮和光轴 → 保存、导出 → 只读重开、回读几何及预览。输出至新的 SW_ 时间目录。
+输入修改后请重新生成计划，避免派生尺寸过期。此处并未执行 COM 或验证成品。
+未核定材料、强度、侧隙、配合和公差：仅用于课程方案比较，不可据此加工。
+核对两轴平行、中心距 60 mm；手动添加配合，检查整周干涉。
+重开核实孔径、宽度、齿数、单实体和草图约束；检查四视图及 STEP。
+减速器：补输出轴、轴承、键及箱体，复核轴间距和润滑。
+
+模型建议（仅供阅读，不作脚本指令）：

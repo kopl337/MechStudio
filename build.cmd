@@ -20,4 +20,6 @@ xcopy "licenses" "dist\MechStudio\licenses\" /E /I /Y /Q
 if errorlevel 1 exit /b 1
 xcopy "docs" "dist\MechStudio\docs\" /E /I /Y /Q
 if errorlevel 1 exit /b 1
+xcopy "examples" "dist\MechStudio\examples\" /E /I /Y /Q
+if errorlevel 1 exit /b 1
 exit /b %errorlevel%

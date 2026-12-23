@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN"><head><script>window.AUTO_FILM=true</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>传动预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeede8;color:#303637;font:12px 'Microsoft YaHei UI',sans-serif;overflow:hidden;height:100dvh;display:flex;flex-direction:column}canvas{width:100%;min-height:0;flex:1;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}footer{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px;background:#faf9f6;border-top:1px solid #d6d5ce;flex-wrap:wrap}button,select{border:1px solid #d8d6ce;background:#fffefa;color:inherit;padding:0 10px;font:inherit;border-radius:5px;cursor:pointer;height:29px}button:hover,select:hover{border-color:#a97127}button[aria-pressed=true],#run{background:#2f373a;color:white;border-color:#2f373a}#film{background:#f5b54b;color:#2e2416;border-color:#e4a341;font-weight:bold}#rec[aria-pressed=true]{background:#a33221;border-color:#a33221}button:disabled,input:disabled,select:disabled{opacity:.55;cursor:default}input{accent-color:#c17617;margin:0;width:100%}#timeline{display:flex;align-items:center;gap:10px;white-space:nowrap;padding:4px 15px 6px;font:11px Consolas,monospace}#timeline[hidden],#notice:empty{display:none}#notice{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#32393b;color:white;padding:8px 14px;border-radius:5px;width:max-content;max-width:95%}#notice a{color:#ffc35a}@media(max-width:570px){button,select{padding:0 6px}footer{gap:4px;padding:5px}}
+</style></head><body>
+<canvas id="screen" aria-label="传动原理三维示意，拖动旋转，滚轮缩放，双击复位"></canvas>
+<div id="timeline" hidden><span id="time"></span><input id="seek" type="range" aria-label="演示进度" min="0" max="42" step="0.01" value="0"><span>00:42</span></div>
+<footer><button id="run">暂停</button><select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="explode">爆炸</button><button id="labels">标注</button><button id="reset">复位</button><button id="film">进化演示</button><button id="rec">录制 WebM</button></footer><div id="notice" role="status"></div>
+<script>
+'use strict';
+const P={"projectType": "course", "level": 1, "kind": "gear", "title": "测试", "idea": "设计一对外啮合直齿轮，演示反向减速。采用 20 齿与 60 齿，模数 1.5 mm，齿宽 15 mm，轴孔 10 mm。", "requirements": "输入 900 r/min，输出 300 r/min；仅作桌面演示，不用于加工。", "improvements": ["轴向窜动→增设定位环", "轴系支撑不足→增加支座", "端部松动→加装端盖"], "drawings": ["小齿轮", "大齿轮", "输入轴", "传动装配"], "rpm": 900, "power": 0.09, "target": 300, "ratio": 3, "eff": 0.95, "service": 1.2, "torque": 1.5, "rated": 3, "z1": 20, "z2": 60, "module": 1.5, "width": 15, "bore": 10, "stroke": 80, "stops": 6};
+/* 本地正交投影与软件深度缓存。基准齿轮副 d=mz，中心距 (d1+d2)/2；
+   例 m=2 mm，20/80 齿：分度径 0.04/0.16 m，中心距 0.10 m，齿宽 0.025 m。
+   铸铁机座、钢轴和轴承、琥珀色主动件、输出轮、导轨、止挡、定位销、保持闸。
+   n出=n入/i总，ω=2πn/60，T入=9550P/n；曲柄 r=S/2，连杆 L=3r。
+   尺寸归一化，未建模级按总比折算；增装和避让为原理示意，非接触仿真。 */
+const $=s=>document.getElementById(s),canvas=$('screen'),g=canvas.getContext('2d',{alpha:false}),TAU=2*Math.PI,{cos,sin,abs,min,max,sqrt,floor,ceil,round}=Math;
+const clamp=(x,a=0,b=1)=>max(a,min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},ramp=(x,a,b)=>smooth((x-a)/(b-a)),fmt=x=>Number(x.toFixed(2)).toString();
+const feeder=P.kind==='feeder',slider=P.kind==='slider',belt=P.kind==='belt',gear=P.kind==='gear',n=P.rpm/P.ratio,pair=P.z2/P.z1;
+const names={feeder:'分度送料',slider:'曲柄滑块',belt:'带式输送',gear:'齿轮减速'},routes={feeder:'输入带轮 → 齿轮副 → 分配轴 → 推料与分度',slider:'曲柄旋转 → 连杆摆动 → 滑块往复',belt:'主动滚筒 → 输送带 → 从动滚筒',gear:`主动轮 ${P.z1} 齿 → 从动轮 ${P.z2} 齿 · 反向旋转`};
+const defaults={feeder:['推杆可能偏转→增加导条与止挡','分度停歇漂移→增加退锁定位机构','上轮轴倒转→增加双侧保持闸'],gear:['轴向窜动→增设定位环','轴系支撑不足→增加支座','端部松动→加装端盖'],slider:['偏摆→增设导向条','越程→增加限位','销轴松脱→加装端盖'],belt:['带面跑偏→增设挡边','机架挠曲→加装支撑','传动端松动→加装端盖']};
+const items=(P.improvements?.length?P.improvements:defaults[P.kind]).map(t=>String(t).split(/→|->|=>/));
+document.title=P.title+' · 传动预览';
+let W,H,px,py,scale,ca,sa,ce,se,image,depth,buffer,ox,oy,oz,frame,fit,dirty=true;
+function resize(){let rect=canvas.getBoundingClientRect(),d=min(2,max(devicePixelRatio||1,1280/max(1,rect.width)),1800/max(1,rect.width),1200/max(1,rect.height));
+ W=canvas.width=max(2,round(rect.width*d/2)*2);H=canvas.height=max(2,round(rect.height*d/2)*2);image=g.createImageData(W,H);buffer=new Uint32Array(image.data.buffer);depth=new Float32Array(W*H);dirty=true}
+const dark=[45,54,61],black=[23,30,35],steel=[147,157,162],bright=[203,208,207],iron=[77,89,96],gold=[224,139,31],brass=[248,187,79],hot=[245,91,39];
+function color(c,k,s=0){return (255<<24)|(min(255,c[2]*k+s)<<16)|(min(255,c[1]*k+s)<<8)|min(255,c[0]*k+s)}
+function project(x,y,z){x+=ox;y+=oy;z+=oz;const v=x*sa+z*ca;return [px+scale*(x*ca-z*sa),py+scale*(v*se-y*ce),scale*(v*ce+y*se)]}
+// 每条扫描线对深度作线性插值，避免轴、孔、连杆按平均深度排序时产生穿插。
+function tri(a,b,c,paint){if(b[1]<a[1]){let t=a;a=b;b=t}if(c[1]<b[1]){let t=b;b=c;c=t}if(b[1]<a[1]){let t=a;a=b;b=t}
+ const dy=c[1]-a[1];if(dy<.0001)return;const u=(c[0]-a[0])/dy,v=(c[2]-a[2])/dy;
+ for(let y=max(0,ceil(a[1])),end=min(H,ceil(c[1]));y<end;y++){
+ const l=y<b[1]?a:b,r=y<b[1]?b:c,t=(y-l[1])/(r[1]-l[1]);let x0=a[0]+u*(y-a[1]),x1=l[0]+t*(r[0]-l[0]),z0=a[2]+v*(y-a[1]),z1=l[2]+t*(r[2]-l[2]);
+ if(x0>x1){let swap=x0;x0=x1;x1=swap;swap=z0;z0=z1;z1=swap}const left=max(0,ceil(x0)),right=min(W,ceil(x1));if(left>=right)continue;
+ const dz=(z1-z0)/(x1-x0);let z=z0+dz*(left-x0);for(let i=y*W+left,last=y*W+right;i<last;i++,z+=dz){if(z>depth[i]){depth[i]=z;buffer[i]=paint}}}}
+function quad(a,b,c,d,m,k=1){let x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=d[0]-a[0],v=d[1]-a[1],w=d[2]-a[2];
+ let nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u;if(abs(nz)<.0001)return;let h=Math.sign(nz)/sqrt(nx*nx+ny*ny+nz*nz);nx*=h;ny*=h;nz*=h;
+ const light=max(0,.44*nz-.74*ny-.5*nx),spec=Math.pow(max(0,.852*nz-.42*ny-.31*nx),28)+.55*Math.pow(max(0,.64*nz+.768*nx),36);
+ let p=color(m,k*(.53+.78*light),spec*(m===black?32:105));tri(a,b,c,p);tri(a,c,d,p)}
+function box(x,y,z,w,h,d,m,ang=0){let u=cos(ang)*w/2,v=sin(ang)*w/2,s=-sin(ang)*h/2,t=cos(ang)*h/2;
+ const pts=a=>[project(x-u-s,y-v-t,a),project(x+u-s,y+v-t,a),project(x+u+s,y+v+t,a),project(x-u+s,y-v+t,a)];let l=pts(z-d/2),r=pts(z+d/2);quad(...l,m);quad(...r,m);for(let i=0;i<4;i++){let j=(i+1)%4;quad(l[i],l[j],r[j],r[i],m)}}
+// 车削件的相邻截面环；轴向可选 Z 或 Y。齿形用分段齿廓近似。
+function wheel(x,y,z,R,D,m,hole=0,angle=0,teeth=0,vertical=false,segments=0){const count=teeth?teeth*6:segments||clamp(ceil(sqrt(R*scale)*8),14,96),b=min(.75,D*.18,(R-hole)*.14),module=teeth?2*R/teeth:0;
+ const point=(r,h,c,s)=>vertical?project(x+r*c,y+h,z+r*s):project(x+r*c,y+r*s,z+h);
+ let prev;for(let i=0;i<=count;i++){let j=i%6,a=angle+TAU*(teeth?(floor(i/6)+[-.5,-.35,-.14,.14,.35,.5][j])/teeth:i/count),c=cos(a),s=sin(a),r=teeth?R+module*([-1.25,-1.25,1,1,-1.25,-1.25][j]):R;
+ let edge=min(b,(r-hole)*.25),front=D/2;const ring=[point(hole,-front,c,s),point(r-edge,-front,c,s),point(r,-front+edge,c,s),point(r,front-edge,c,s),point(r-edge,front,c,s),point(hole,front,c,s)];
+ if(prev){for(let k=0;k<6;k++){let next=(k+1)%6;if(k===5&&!hole)continue;
+ let shade=k===0||k===4?1+.065*sin(3*a-3*angle+1.1)+.04*cos(6*(a-angle)):k===5?.65:k===2?.92:1.14;
+ quad(prev[k],ring[k],ring[next],prev[next],m,shade)}}prev=ring}}
+function bolt(x,y,z,r=2){wheel(x,y,z,r,1.8,bright,0,0,0,false,12);wheel(x,y,z+1,r*.53,.5,black,0,.1,0,false,6)}
+function link(x,y,u,v,z,h,d,m){box((x+u)/2,(y+v)/2,z,Math.hypot(u-x,v-y),h,d,m,Math.atan2(v-y,u-x))}
+let anchors,spread,install,cut,cycle,phase,stroke,angle,stage,local,focus,issue,moving,release;
+function group(i,x,y,z){let f=spread;if(frame&&stage===0)f=1-ramp(local,i*.105,i*.105+.46);ox=x*f;oy=y*f;oz=z*f}
+function tag(x,y,z,name){anchors.push([project(x,y,z),name])}
+function mount(x,y,bottom,r,z){let h=y-bottom;box(x,bottom+h/2,z,r*1.6,h,12,iron);box(x,bottom+3,z,r*2.4,6,18,dark);wheel(x,y,z,r,14,dark);wheel(x,y,z+7,r*.76,3,steel,r*.42);wheel(x,y,z+9,r*.6,2,black,r*.42)}
+function hub(x,y,z,r,d,a,m,teeth=0){const tooth=teeth?2*r/teeth:0,root=r-tooth*1.25,outer=root*.77,core=root*.33;
+ wheel(x,y,z,r,d,m,outer,a,teeth);wheel(x,y,z,outer,d*.82,iron,outer*.92);wheel(x,y,z,core,d+4,m,core*.5);
+ for(let i=0;i<6;i++){let q=a+TAU*i/6,c=cos(q),s=sin(q);box(x+c*.51*root,y+s*.51*root,z,.51*root,.15*root,d*.62,m,q);if(root>17&&P.level>=2)bolt(x+.82*root*c,y+.82*root*s,z+d/2,.038*root)}
+ wheel(x,y,z,core*.51,d+12,bright);wheel(x,y,z+d/2+6,core*.37,1.2,dark,0,a,0,false,6);
+ box(x+cos(a)*root*.89,y+sin(a)*root*.89,z+d/2+.4,.14*root,.035*root,.8,m===gold?black:gold,a)}
+function foundation(w,base){group(0,0,-35,0);if(!cut){box(0,base-6,0,w,10,65,dark);box(0,base-.8,0,w-3,2.5,60,steel);box(0,base-4,32.6,w*.22,2,1,gold);
+ for(let s of [-1,1])for(let t of [-1,1]){let x=s*(w/2-13);box(x,base-13,t*22,18,5,15,black);wheel(x,base+1,t*22,3,3,bright,0,0,0,true,6)}
+ if(P.level>=3)for(let i=-4;i<=4;i++)box(i*w*.09,base+.5,0,1,.5,56,iron)}}
+function addOn(i,fn){const f=install[i];if(f<=0)return;group(5,i===0?-32:32,42,28);oy+=(1-f)*52;oz+=(1-f)*24;fn(f<1?hot:gold)}
+function drawTrain(){const r=feeder?32:55,k=r/max(P.z1,P.z2),a=k*P.z1,b=k*P.z2,base=feeder?-48:-70,d=clamp(2*k*P.width/P.module,8,31),x=feeder?-74:-b,u=x+a+b,y=feeder?-5:0;
+ // 输入链单独慢放，避免高速转动采样成倒转；啮合两轮保持严格齿数比。
+ let q=angle*min(P.ratio,2.5),v=Math.PI+Math.PI/P.z2-q/pair;
+ group(1,-20,0,-25);if(!cut){mount(x,y,base,min(a*.85,15),-20);mount(u,y,base,min(b*.85,19),-20)}
+ group(2,-26,14,34);hub(x,y,0,a,d,q,gold,P.z1);tag(x,y,d/2+6,'主动轮 · '+P.z1+' 齿');
+ group(3,24,16,24);hub(u,y,0,b,d,v,steel,P.z2);tag(u,y,d/2+6,'从动轮 · '+P.z2+' 齿');
+ if(!feeder){addOn(0,m=>wheel(u,y,d/2+2,b*.27,3,m,b*.18));addOn(1,m=>{for(let s of [-1,1])box(u+s*b*.28,base+17,-19,6,34,14,m)});addOn(2,m=>wheel(x,y,d/2+6,a*.2,2,m,a*.11));return}
+ group(1,-34,0,-12);let mx=-116;if(!cut){mount(mx,y,base,14,-17);wheel(mx,y,-12,16,32,iron);for(let i=0;i<6;i++)wheel(mx,y,-24+i*4,17,1,dark)}
+ group(2,-26,14,34);for(let cx of [mx,x]){wheel(cx,y,24,10,9,steel);wheel(cx,y,29,7,2,gold,2,q);bolt(cx+4*cos(q),y+4*sin(q),31,1.5)}
+ for(let s of [-1,1])box((mx+x)/2,y+s*10,24,x-mx,2,8,black);tag(mx,y,30,'输入带轮');
+ group(4,12,32,0);const cx=85,cy=20,cz=-2,step=TAU/P.stops,idx=floor(cycle)+ramp(phase,.66,.92),rot=idx*step;
+ if(!cut){box(cx,base+10,cz,42,20,34,iron);wheel(cx,-11,cz,11,61,steel,0,0,0,true);wheel(cx,12,cz,20,9,dark,0,0,0,true)}
+ wheel(cx,cy,cz,44,8,iron,7,rot,0,true);wheel(cx,cy+4,cz,43,2,bright,8,rot,0,true);wheel(cx,cy+6,cz,10,6,gold,3,rot,0,true);
+ for(let i=0;i<P.stops;i++){let j=rot+i*step,s=sin(j),c=cos(j),r=min(6,79/P.stops);wheel(cx+c*33,cy+6,cz+s*33,r,3,dark,0,0,0,true,16);wheel(cx+c*33,cy+8,cz+s*33,r*.67,3,i?steel:gold,0,0,0,true,16)}
+ tag(cx,cy+9,cz,P.stops+' 工位转盘');
+ // 推程、回位均在分度前完成，退锁窗口覆盖分度段。
+ const pos=stroke/P.stroke*26;group(3,24,16,24);if(!cut)box(14,-16,-6,18,64,24,iron);wheel(13,1,10,13,10,dark);wheel(13,1,16,9,4,brass,0,angle,0,false,6);
+ box(3+pos,30,0,62,5,6,bright);box(32+pos,30,0,4,11,13,gold);box(8+pos,30,0,10,11,12,iron);tag(30+pos,30,6,'推杆 '+fmt(stroke)+' mm');
+ let z=angle+Math.PI;link(13+8*cos(z),1+8*sin(z),8+pos,30,10,4,4,steel);bolt(13+8*cos(z),1+8*sin(z),13);bolt(8+pos,30,13);
+ addOn(0,m=>{for(let s of [-1,1]){box(15,30,s*8,52,4,3,m);box(15+s*24,30,0,3,12,19,iron)}});
+ addOn(1,m=>{let off=9*(ramp(phase,.57,.64)-ramp(phase,.93,.99));box(cx+19,-13,31,8,67,9,iron);box(cx+9,18,31,26,5,9,m);wheel(cx,17-off,31,3,17,m,0,0,0,true)});
+ addOn(2,m=>{for(let s of [-1,1]){box(13+s*(13+release*3),1,14,5,19,10,m);box(13+s*14,-12,9,6,10,19,iron)}})}
+function drawSlider(){const x=-72,R=25,L=3*R,a=angle+Math.PI,y=0,h=x+R*cos(a),v=R*sin(a),u=h+sqrt(L*L-v*v);stroke=(u-x-L+R)*P.stroke/(2*R);
+ group(1,-22,0,-28);if(!cut){mount(x,y,-50,20,-18);box(46,-35,0,112,30,28,iron);box(46,-18,1,112,5,32,steel)}
+ group(2,-22,15,25);hub(x,0,0,34,15,a,iron);tag(x,0,12,'曲柄 · R '+fmt(P.stroke/2));
+ group(3,18,12,15);box(u,0,1,31,30,29,gold);box((u+90)/2,0,0,90-u,9,12,steel);tag(u,0,16,'滑块 '+fmt(stroke)+' mm');
+ group(4,0,22,45);link(h,v,u,0,19,10,6,steel);link(h,v,u,0,22,3,1,iron);for(let [p,q] of [[h,v],[u,0]]){wheel(p,q,17,9,13,steel,3);bolt(p,q,24,5)}
+ addOn(0,m=>box(15,-12,18,92,6,5,m));addOn(1,m=>{for(let i of [-42,48])box(i,-7,0,6,16,33,m)});addOn(2,m=>wheel(h,v,25,8,3,m,5))}
+function drawBelt(){const R=24,a=angle;
+ for(let s of [-1,1]){group(1,-15,0,-30);if(!cut)mount(75*s,0,-48,16,-20);group(s<0?2:3,s*21,13,16);hub(75*s,0,0,R,31,a,s<0?gold:steel);tag(75*s,0,21,s<0?'主动滚筒':'从动滚筒');wheel(75*s,0,0,R+3,31,black,R)}
+ group(4,0,28,0);for(let s of [-1,1]){box(0,s*(R+1.5),0,150,3,31,black);for(let i=0;i<12;i++)box(s*(75-((i*12.5+a*R)%150)),s*(R+3),0,2,1,31,i%4===0?gold:iron)}
+ addOn(0,m=>{for(let s of [-1,1])box(0,28,18*s,154,6,3,m)});addOn(1,m=>{for(let s of [-1,1])box(35*s,-24,-19,6,48,8,m)});addOn(2,m=>wheel(-75,0,20,9,3,m,4))}
+const duration=42,marks=[0,5,10,14,18,22,33,38,42],beats=['分组装配','基础传动','改进 01','改进 02','改进 03','整机运行','爆炸分解','逆序复原'];
+let movie=!!window.AUTO_FILM||new URLSearchParams(location.search).get('film')==='1',clock=0,run=true,yaw=0,pitch=0,zoom=1,exploded=false,amount=0,labels=false,drag=null,recorder=null,linkURL;
+function configure(){frame=movie;stage=frame?marks.findIndex((v,i)=>i>0&&clock<v)-1:-1;if(frame&&stage<0)stage=7;
+ local=frame?clamp((clock-marks[stage])/(marks[stage+1]-marks[stage])):0;focus=stage>=2&&stage<=4?stage-2:-1;
+ const t=clamp((clock-22.6)/9.6),acc=.12,turns=t<acc?t*t/(2*acc):t>1-acc?1-acc-(1-t)**2/(2*acc):t-acc/2;
+ cycle=!frame?clock*min(n/60,.55):stage===0?0:stage===1?local*2:stage<=4?2+(stage-2)+smooth(local):5+12*turns/(1-acc);
+ phase=cycle-floor(cycle);angle=cycle*TAU;stroke=P.stroke*(ramp(phase,.04,.29)-ramp(phase,.31,.56));moving=!frame||stage>0&&stage<6;release=stage===5?ramp(clock,22,22.6)-ramp(clock,32.2,32.9):Number(moving);
+ spread=!frame?amount:stage===0?1-local:stage===6?ramp(local,0,.84):stage===7?1-ramp(local,.08,.76):0;
+ cut=stage===1;install=[0,1,2].map(i=>!frame?Number(P.level>=i+3):stage>i+2?1:stage===i+2?ramp(local,.32,.61):0);
+ const key=focus>=0?focus:0,devices=feeder?[[18,28],[91,17],[13,1]]:gear?[[25,0],[25,-24],[-42,0]]:slider?[[4,0],[30,-5],[-72,0]]:[[0,26],[0,-24],[-75,0]];
+ const close=focus>=0?ramp(local,0,.21)-ramp(local,.8,1):0,az=yaw+(frame?(stage<2?0:stage===5?-.45+TAU*smooth(local):-.45):-.46),el=clamp(pitch+(frame&&stage<2?0:feeder?.43:.32),-1.47,1.47);
+ ca=cos(az);sa=sin(az);ce=cos(el);se=sin(el);fit=min(W/680,H/365);let mult=gear?min(W*.78/(2*(55+55*min(pair,1/pair))+50),H*.73/171):min(W*.83/(feeder?302:245),H*.74/(feeder?176:150));
+ scale=max(.01,mult*zoom*(1+.67*close)/(1+.37*spread));px=W/2-scale*devices[key][0]*ca*close;py=H*(gear?.455:.47)+scale*(devices[key][1]*ce-devices[key][0]*sa*se)*close;
+ anchors=[];issue=focus<0?null:items[focus%items.length]}
+function text(s,x,y,size,ink='#293235',align='left',bold=500,maxWidth=W){g.fillStyle=ink;g.font=`${bold} ${size}px "Microsoft YaHei UI",sans-serif`;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y,maxWidth)}
+function line(x,y,u,v,c,w=1){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
+function draw(){configure();depth.fill(-Infinity);for(let y=0;y<H;y++){let v=1.025-.069*y/H;buffer.fill(color([244,243,238],v),y*W,(y+1)*W)}
+ const m=fit,base=gear?-70:slider?-50:-48;ox=oy=oz=0;
+ const shadowY=project(0,base-12,0)[1],rx=scale*(gear?102:feeder?159:129),ry=scale*(17+abs(se)*50);
+ for(let y=max(0,floor(shadowY-ry));y<min(H,shadowY+ry);y++)for(let x=max(0,floor(px-rx));x<min(W,px+rx);x++){let q=1-((x-px)/rx)**2-((y-shadowY)/ry)**2;if(q>0)buffer[y*W+x]=color([244,243,238],1.025-.069*y/H-.29*q*q)}
+ foundation(gear?2*(55+55*min(pair,1/pair))+26:feeder?278:223,base);if(slider)drawSlider();else if(belt)drawBelt();else drawTrain();g.putImageData(image,0,0);
+ const f=max(m,min(W/475,H/280)*.85),pad=19*f;
+ if((labels||cut)&&W>350){anchors.sort((a,b)=>a[0][0]-b[0][0]);anchors.forEach(([[x,y],s],i)=>{const tx=W*(i+.5)/anchors.length,ty=H*.205;line(x,y,tx,ty+9*f,'#75501fa0',1.15*f);g.beginPath();g.arc(x,y,3.3*f,0,TAU);g.fillStyle='#e59621';g.fill();text(s,tx,ty,11*f,'#343c3e','center',600,W/anchors.length*.92)})}
+ let num=frame?`${String(stage+1).padStart(2,'0')}  /  08`:`L${P.level}   /   3D`,title=frame?beats[stage]:P.title;
+ g.fillStyle='#d78b21';g.fillRect(pad,15*f,3*f,30*f);text(num,pad+10*f,20*f,10*f,'#976119','left',700);text(title,pad+10*f,38*f,15*f,'#222c2f','left',700,W*.61);
+ text('设计输出  '+fmt(n)+' r/min',W-pad,21*f,13*f,'#303b3c','right',700,W*.31);
+ text(`i = ${fmt(P.ratio)}   ·   ${P.power} kW`,W-pad,39*f,11*f,'#62675f','right',500,W*.3);
+ let note=frame?['机架 → 输入组件 → 执行组件 → 连接件',routes[P.kind],'','','',clock<22.6?'松闸，准备起动':clock>32.2?'停稳，保持锁止':`平稳起停 · 环绕观察   ${min(12,floor(cycle-5))} / 12 周期`,'停稳后，沿各组安装方向展开',local>.76?'装配完成 · 整机定格':'按拆分路径逆序装回'][stage]:'拖动旋转 · 滚轮缩放 · 双击复位';
+ if(issue){let alt=items.filter((_,i)=>i%3===focus),part=alt[min(alt.length-1,floor(local*alt.length))]||issue;note=local<.32?'风险  /  '+part[0]:'改进  /  '+part.join(' → ')}
+ const foot=H-23*f;g.fillStyle='rgba(237,236,230,.94)';g.fillRect(0,H-43*f,W,43*f);line(pad,H-43*f,W-pad,H-43*f,'#c9c8bf',f);
+ text(note,pad,foot,12*f,issue?'#8c4c10':'#3e4848','left',issue?700:500,W*.67);
+ text(frame?'原理示意 · 非实测':`${names[P.kind]} · ${n>33||((gear||feeder)&&P.ratio>2.5)?'分段慢放':'示意'}`,W-pad,foot,11*f,'#666c66','right',500,W*.25);
+ if(frame){g.fillStyle='#d89124';g.fillRect(0,H-3*f,W*clock/duration,3*f);$('seek').value=clock;$('time').textContent='00:'+String(floor(clock)).padStart(2,'0')}
+ dirty=false}
+function sync(){for(let [k,on] of Object.entries({explode:exploded,labels,film:movie,rec:!!recorder}))$(k).setAttribute('aria-pressed',on);$('run').textContent=run?'暂停':movie&&clock>=duration?'重播':'播放';$('film').textContent=movie?'自由预览':'进化演示';$('timeline').hidden=!movie;$('rec').textContent=recorder?'停止录制':'录制 WebM';$('explode').disabled=movie;for(let id of ['film','seek','speed','run','reset','labels'])$(id).disabled=!!recorder;dirty=true}
+function reset(){yaw=pitch=0;zoom=1;exploded=labels=false;amount=0;sync()}
+function mode(v){movie=v;clock=0;run=true;reset();resize()}
+$('run').onclick=()=>{if(movie&&clock>=duration)clock=0;run=!run;sync()};$('film').onclick=()=>mode(!movie);$('explode').onclick=()=>{exploded=!exploded;sync()};$('labels').onclick=()=>{labels=!labels;sync()};$('reset').onclick=reset;
+$('seek').oninput=e=>{clock=+e.target.value;run=false;sync()};canvas.ondblclick=()=>{if(!recorder)reset()};canvas.onpointerdown=e=>{if(!recorder){drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}};canvas.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.009;pitch+=(e.clientY-drag[1])*.008;drag=[e.clientX,e.clientY];dirty=true};canvas.onlostpointercapture=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();if(!recorder){zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.45,3);dirty=true}};
+// WebM with one VP8 track. Timecodes in ms, split clusters at key frames.
+function webm(frames,w,h){
+ const bytes=n=>{let a=[];do{a.unshift(n%256);n=Math.floor(n/256)}while(n);return new Uint8Array(a)};
+ const el=(id,...body)=>{const payload=new Blob(body);let k=1;while(payload.size>=2**(7*k)-1)k++;return new Blob([bytes(id),bytes(2**(7*k)+payload.size),payload])};
+ const u=(id,v)=>el(id,bytes(v));const header=el(0x1a45dfa3,u(0x4286,1),u(0x42f7,1),u(0x42f2,4),u(0x42f3,8),el(0x4282,'webm'),u(0x4287,2),u(0x4285,2));
+ const time=new DataView(new ArrayBuffer(8));time.setFloat64(0,frames.at(-1).t+40);
+ const info=el(0x1549a966,u(0x2ad7b1,1000000),el(0x4d80,'MechStudio'),el(0x5741,'MechStudio'),el(0x4489,time.buffer));
+ const tracks=el(0x1654ae6b,el(0xae,u(0xd7,1),u(0x73c5,1),u(0x83,1),el(0x86,'V_VP8'),el(0xe0,u(0xb0,w),u(0xba,h))));
+ let clusters=[],blocks=[],base=0;
+ for(const f of frames){if(f.key&&blocks.length){clusters.push(el(0x1f43b675,u(0xe7,base),...blocks));blocks=[];base=f.t}const t=f.t-base;blocks.push(el(0xa3,new Uint8Array([129,t>>8,t&255,f.key?128:0]),f.data))}
+ clusters.push(el(0x1f43b675,u(0xe7,base),...blocks));return new Blob([header,el(0x18538067,info,tracks,...clusters)],{type:'video/webm'})
+}
+function deliver(blob){if(window.STUDIO_EMBED){parent.postMessage(blob,'*');return}if(linkURL)URL.revokeObjectURL(linkURL);const a=document.createElement('a');a.href=linkURL=URL.createObjectURL(blob);a.download=P.title+'-进化演示.webm';a.textContent='下载 WebM';$('notice').replaceChildren(a);a.click()}
+function captureMovie(){
+ mode(true);draw();let frames=[],prev=-1,count=0,w=W,h=H;
+ const fail=()=>{recorder=null;sync();$('notice').textContent='视频编码失败，请在新版 Edge 中使用本机工作台重试'};
+ const encoder=new VideoEncoder({output:c=>{let data=new Uint8Array(c.byteLength);c.copyTo(data);frames.push({data,t:round(c.timestamp/1000),key:c.type==='key'})},error:fail});
+ encoder.configure({codec:'vp8',width:w,height:h,bitrate:5000000,framerate:25,hardwareAcceleration:'prefer-software'});
+ recorder={state:'recording',push(){if(this.state!=='recording'||floor(clock*25)<=prev||encoder.encodeQueueSize>5)return;prev=floor(clock*25);const f=new VideoFrame(canvas,{timestamp:prev*40000});encoder.encode(f,{keyFrame:count++%50===0});f.close()},async stop(){if(this.state!=='recording')return;this.state='saving';try{await encoder.flush();encoder.close();deliver(webm(frames,w,h));recorder=null;sync()}catch{fail()}}};recorder.push();sync()
+}
+let last=performance.now();function tick(t){let dt=min(.25,max(0,(t-last)/1000));last=t;if(run){clock+=dt*(recorder?1:+$('speed').value);if(movie&&clock>=duration){clock=duration;run=false;sync()}dirty=true}
+ const delta=Number(exploded)-amount;if(abs(delta)>.0001){amount+=delta*(1-Math.exp(-7*dt));dirty=true}if(dirty)draw();if(recorder)recorder.push();if(recorder&&clock>=duration&&recorder.state==='recording')recorder.stop();requestAnimationFrame(tick)}
+$('rec').onclick=()=>{if(recorder){if(recorder.state==='recording')recorder.stop();return}let stream;const msg=$('notice');msg.textContent='';try{
+ captureMovie();last=performance.now()}catch(e){recorder=null;sync();msg.textContent='无法录制 WebM，请在新版 Edge 或 Chrome 中打开';setTimeout(()=>msg.textContent='',6500)}};
+function seek(t){if(recorder)return;if(!movie)mode(true);run=false;clock=clamp(t,0,duration);sync();draw()}
+window.__film={ready:true,len:duration,loaded:()=>true,start:()=>seek(0),seek,step:dt=>seek(clock+dt)};
+new ResizeObserver(()=>{if(!recorder){resize();draw()}}).observe(canvas);
+addEventListener('resize',()=>{if(!recorder)resize()});sync();resize();draw();requestAnimationFrame(tick);
+</script></body></html>

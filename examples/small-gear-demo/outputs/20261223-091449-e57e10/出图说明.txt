@@ -1,0 +1,14 @@
+测试 · 传动级方案图（非加工图）
+小齿轮：01 / PINION
+大齿轮：02 / WHEEL
+输入轴：03 / INPUT SHAFT
+传动装配：04 / MESH LAYOUT
+DXF R12；模型空间 1 单位 = 1 mm；图框随零件缩放。若视图为空请执行 ZOOM Extents。
+OUTLINE 外形，BORE 孔，CENTER 轴线/分度圆，HIDDEN 不可见边。图内为参数文字，非关联尺寸。
+标准直齿轮、离散渐开线及简化齿根；装配为中心距布置，不含箱体、轴承或其他执行机构。
+输入轴为假定光轴。未核实强度、侧隙、根切、配合、公差、干涉或打印效果。
+本次未生成 DWF。转换需 Windows、完整 AutoCAD（目标 2025）、DWF6 ePlot.pc3、Python 3.10+ 与 pywin32。
+先打开 AutoCAD 并退出所有命令，关闭同名图。在本目录用 python plot_dwf.py 预检；缺包用 python -m pip install pywin32。
+确认后用 python plot_dwf.py --run，按范围居中适配当前纸张，非固定打印比例。若失败可手动 PLOT 选择 DWF6 ePlot.pc3。
+核对输出目录内各页的图框、文字、线型及缩放，不能直接改扩展名。
+模型建议（不执行）：

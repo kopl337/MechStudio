@@ -27,6 +27,8 @@
 
 详细操作说明见 [docs/详细说明.md](docs/详细说明.md)。
 
+仓库附带一个不依赖 API Key 的合成示例项目：[examples/small-gear-demo](examples/small-gear-demo)。
+
 ## 下载与运行
 
 发布包请从本仓库的 **Releases** 页面下载，例如：
@@ -158,6 +160,7 @@ materials.py / constraints.py  原件、PDF、图片和权限检查
 desktop/                        WebView2 桌面窗口源码与构建脚本
 bundled_skills/                 随包基础 Skill 与许可证
 docs/                           详细使用说明
+examples/                       不需 API Key 的示例项目
 licenses/                       Python 依赖许可证原文
 test_*.py                       回归测试
 ```

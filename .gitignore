@@ -6,9 +6,9 @@ build/
 *.exe
 .env*
 .venv/
-projects/
-skills/
-browser/
+/projects/
+/skills/
+/browser/
 UserData/
 *-test.png
 desktop/bin/
@@ -19,10 +19,10 @@ WindowProfile/
 .env
 .env.*
 !.env.example
-instructions/
-report-templates/
-originals/
-outputs/
+/instructions/
+/report-templates/
+/originals/
+/outputs/
 *.tmp
 *.bak
 docs/images/*.tmp
