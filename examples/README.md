@@ -31,8 +31,10 @@
 
 1. 先关闭 MechStudio；
 2. 找到数据目录中的 `projects` 文件夹；
-3. 将整个 `small-gear-demo` 文件夹复制到 `projects` 中；
+3. 将 `small-gear-demo/project/` 下的 `f277c380f1b540fa` 文件夹复制到 `projects` 中；
 4. 重新打开软件，在「我的项目」中选择「测试」。
+
+`f277c380f1b540fa` 是软件要求的 16 位项目编号，请保持这个文件夹名不变。
 
 默认数据目录通常是程序旁的 `UserData/projects`，也可由环境变量
 `MECH_HOME` 指定。不要将真实课设项目直接放进这个公开示例目录。
