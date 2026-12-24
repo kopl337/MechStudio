@@ -29,6 +29,9 @@
 
 详细操作说明见 [docs/详细说明.md](docs/详细说明.md)。
 
+测试项目从立项到答辩的完整成果、运动分析和力学分析过程截图见
+[docs/测试成果.md](docs/测试成果.md)。
+
 仓库附带一个不依赖 API Key 的合成示例项目：[examples/small-gear-demo](examples/small-gear-demo)。
 
 ## 下载与运行
@@ -37,6 +40,12 @@
 
 ```text
 MechStudio-0.8-Windows-x64.zip
+```
+
+测试项目全流程成果包：
+
+```text
+MechStudio-0.8-test-results.zip
 ```
 
 完整解压后运行 `MechStudio.exe`。请保留同目录下的：
